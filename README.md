@@ -79,11 +79,11 @@ Suspicious of an answer?
 `M-x seance-preview-context` shows you exactly what would be sent, without sending it.
 Nine times out of ten the snapshot was wrong before the model was.
 
-Everything else (the rest of the keys, evaluating suggested code, the debugger, capturing conditions, the knobs, Doom bindings, and the tests) is in [the usage reference](docs/reference/internal/usage.md).
+Everything else (the rest of the keys, evaluating suggested code, the debugger, capturing conditions, the knobs, Doom bindings, and the tests) is in [the manual](manual/usage.md).
 
 ## Tests
 
-`make test` runs both suites; nothing spends a token.
+`make test` runs both suites and the byte-compile; nothing spends a token.
 `make lint` runs package-lint and checkdoc.
 
 ## Gotcha!

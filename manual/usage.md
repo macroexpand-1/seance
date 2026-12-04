@@ -132,7 +132,7 @@ make test
 make lint
 ```
 
-The Lisp suite loads the contrib into a real SBCL and checks the snapshot it produces.
+The Lisp suite compiles the contrib into a real SBCL, fails on any warning from `slynk-seance.lisp` (style-warnings included), and checks the snapshot it produces.
 The Emacs suite stubs out `sly-eval`, checks everything up to the point where bytes leave the building, and runs the Claude transport against `test/fake-claude`, a shell script that prints canned stream-json.
 No test spends a token.
 
@@ -147,7 +147,10 @@ Paths to dependencies `make` cannot find are passed as variables:
 | `GPTEL_DIR` | A gptel checkout; without it the tests that need gptel skip. |
 | `PACKAGE_LINT_DIR` | A package-lint checkout, for `make lint`. |
 
-CI runs the Emacs suite both with and without gptel, on Emacs 28.2, 29.4 and 30.1.
+`make test` runs `test/check.lisp`, which runs the Lisp suite, the byte-compile and the Emacs suite, each with a deadline.
+CI and the pre-push hook run the same file; `git config core.hooksPath .githooks` once per clone turns the hook on.
+
+CI runs those checks both with and without gptel, on Emacs 28.2, 29.4 and 30.1.
 It tests against pinned commits of sly and gptel, and once a week against their heads, so an upstream change shows up as a red scheduled run rather than as a mystery failure on a PR.
 
 ## Implementation Notes

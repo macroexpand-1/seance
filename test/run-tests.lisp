@@ -73,15 +73,54 @@
 
 (defvar *here* (uiop:pathname-directory-pathname *load-truename*))
 
-;; compile-file so xref + code-object callees exist, into a scratch dir.
-(let ((tmp (uiop:ensure-directory-pathname
-            (uiop:merge-pathnames* "seance-test-build/" (uiop:temporary-directory)))))
-  (ensure-directories-exist tmp)
-  (load (compile-file (merge-pathnames "fixture.lisp" *here*)
-                      :output-file (merge-pathnames "fixture.fasl" tmp)
-                      :verbose nil :print nil)))
+(defvar *build-directory*
+  (uiop:ensure-directory-pathname
+   (uiop:merge-pathnames* "seance-test-build/" (uiop:temporary-directory))))
 
-(load (merge-pathnames "../slynk-seance.lisp" *here*))
+(ensure-directories-exist *build-directory*)
+
+;; compile-file so xref + code-object callees exist, into a scratch dir.
+(load (compile-file (merge-pathnames "fixture.lisp" *here*)
+                    :output-file (merge-pathnames "fixture.fasl" *build-directory*)
+                    :verbose nil :print nil))
+
+(defun warning-source ()
+  "The file the warning now being signaled came from, or :unknown"
+  ;; Undefined-function warnings arrive as the compilation unit ends, after
+  ;; compile-file has returned and unbound *compile-file-truename*; only the
+  ;; compiler's error context still names their file then.
+  (let ((context sb-c::*compiler-error-context*))
+    (cond ((typep context 'sb-c::compiler-error-context)
+           (sb-c::compiler-error-context-file-name context))
+          (*compile-file-truename*)
+          (t :unknown))))
+
+(defun from-file-p (source file)
+  (and (typep source '(or pathname string))
+       (uiop:pathname-equal (pathname source) file)))
+
+(defun compile-strictly (source output)
+  "Compile SOURCE, a truename, to OUTPUT in one compilation unit. Returns every
+warning SOURCE caused, style-warnings included, in the order signaled"
+  (let ((warnings '()))
+    (handler-bind ((warning (lambda (condition)
+                              (when (from-file-p (warning-source) source)
+                                (push condition warnings)))))
+      (with-compilation-unit (:override t)
+        (compile-file source :output-file output :verbose nil :print nil)))
+    (reverse warnings)))
+
+;; The .asd cannot use strict-build, since SLY loads it in every user's image,
+;; so the strictness lives here.
+(let* ((source (truename (merge-pathnames "../slynk-seance.lisp" *here*)))
+       (fasl (merge-pathnames "slynk-seance.fasl" *build-directory*))
+       (warnings (compile-strictly source fasl)))
+  (when warnings
+    (format t "~&~a compiled with ~d warning~:p:~%" (file-namestring source) (length warnings))
+    (dolist (warning warnings)
+      (format t "  ~(~a~): ~a~%" (type-of warning) warning))
+    (uiop:quit 1))
+  (load fasl))
 
 (defmacro sq (name) `(find-symbol ,(string-upcase (string name)) :slynk-seance))
 (defun call-sq (name &rest args) (apply (symbol-function (find-symbol (string-upcase name) :slynk-seance)) args))
