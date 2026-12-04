@@ -10,6 +10,14 @@ on:
     - cron: '0 6 * * 1'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run; runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # Known-good upstream commits. Pushes and PRs test against these, so a PR only
 # fails for something it changed. The scheduled run ignores them and tests the
 # heads; when that goes red and these do not, upstream moved, and bumping these
@@ -20,9 +28,10 @@ env:
   PACKAGE_LINT_REF: 1865be780a16098f972fef50a52b21ca6ee04df9
 
 jobs:
-  emacs:
+  checks:
     name: Emacs ${{ matrix.emacs }}${{ matrix.gptel && ' + gptel' || '' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -36,81 +45,78 @@ jobs:
           # ships, so the with-gptel leg runs on the newest Emacs only.
           - emacs: '30.1'
             gptel: true
+    env:
+      # The sha256 was taken from the release tarball on 2026-12-03.
+      SBCL_VERSION: 2.6.11
+      SBCL_SHA256: acce0d9dc21925a43668ff127d7cd322cde14ffb359b87144569805185a68dae
+      # The Makefile reads these, so make finds the checkouts below.
+      SLY_DIR: ${{ github.workspace }}/.sly
+      GPTEL_DIR: ${{ matrix.gptel && format('{0}/.gptel', github.workspace) || '' }}
+      SEANCE_SLYNK_LOADER: ${{ github.workspace }}/.sly/slynk/slynk-loader.lisp
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: purcell/setup-emacs@master
+      - uses: purcell/setup-emacs@34c6ded44899fd1bf74d2889558befd1750e61a7 # master on 2026-12-03
         with:
           version: ${{ matrix.emacs }}
 
+      # The release tarball, not apt's SBCL, which is years behind.
+      - name: Install SBCL
+        run: |
+          curl -fsSL -o sbcl.tar.bz2 \
+            "https://downloads.sourceforge.net/project/sbcl/sbcl/$SBCL_VERSION/sbcl-$SBCL_VERSION-x86-64-linux-binary.tar.bz2"
+          echo "$SBCL_SHA256  sbcl.tar.bz2" | sha256sum -c -
+          tar -xjf sbcl.tar.bz2 -C /tmp
+          (cd "/tmp/sbcl-$SBCL_VERSION-x86-64-linux" && sudo sh install.sh)
+          rm sbcl.tar.bz2
+          sbcl --version
+
       - name: Check out sly
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: joaotavora/sly
           ref: ${{ github.event_name != 'schedule' && env.SLY_REF || '' }}
           path: .sly
+          persist-credentials: false
 
       - name: Check out gptel
         if: matrix.gptel
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: karthink/gptel
           ref: ${{ github.event_name != 'schedule' && env.GPTEL_REF || '' }}
           path: .gptel
+          persist-credentials: false
 
-      # With gptel on the load-path, writing one of its obsolete variable
-      # names is a build failure rather than a surprise years later.
-      - name: Byte-compile (warnings are errors)
-        run: |
-          make compile SLY_DIR="$GITHUB_WORKSPACE/.sly" \
-                       GPTEL_DIR="${{ matrix.gptel && '$GITHUB_WORKSPACE/.gptel' || '' }}"
-
-      - name: Test the Emacs side
-        run: |
-          make test-elisp SLY_DIR="$GITHUB_WORKSPACE/.sly" \
-                          GPTEL_DIR="${{ matrix.gptel && '$GITHUB_WORKSPACE/.gptel' || '' }}"
+      # The pre-push hook and make test run the same file, so the list of
+      # checks (image side, byte-compile, Emacs side) lives there.
+      - name: Checks
+        run: sbcl --non-interactive --load test/check.lisp
 
   # Not for MELPA, which is not a goal: these just catch docstring and header
   # mistakes the byte-compiler lets through.
   lint:
     name: package-lint and checkdoc
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: purcell/setup-emacs@master
+      - uses: purcell/setup-emacs@34c6ded44899fd1bf74d2889558befd1750e61a7 # master on 2026-12-03
         with:
           version: '30.1'
 
       - name: Check out package-lint
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: purcell/package-lint
           ref: ${{ github.event_name != 'schedule' && env.PACKAGE_LINT_REF || '' }}
           path: .package-lint
+          persist-credentials: false
 
       - name: Lint
         run: make lint PACKAGE_LINT_DIR="$GITHUB_WORKSPACE/.package-lint"
-
-  image:
-    name: SBCL image side
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Check out sly (for slynk)
-        uses: actions/checkout@v4
-        with:
-          repository: joaotavora/sly
-          ref: ${{ github.event_name != 'schedule' && env.SLY_REF || '' }}
-          path: .sly
-
-      - name: Install SBCL
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends sbcl
-
-      - name: Test the image side
-        env:
-          SEANCE_SLYNK_LOADER: ${{ github.workspace }}/.sly/slynk/slynk-loader.lisp
-        run: make test-lisp

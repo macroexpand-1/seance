@@ -27,7 +27,10 @@ PACKAGE_LINT_DIR ?= $(firstword $(wildcard \
 	$(HOME)/.emacs.d/.local/straight/repos/package-lint \
 	$(HOME)/.emacs.d/straight/repos/package-lint))
 
-test: test-lisp test-elisp
+## Every check a push must pass: test-lisp, compile and test-elisp, each with a
+## deadline. CI and the pre-push hook run the same file.
+test:
+	$(SBCL) --non-interactive --load test/check.lisp
 
 ## Image side: image-context, callers/callees, the conditions ring.
 test-lisp:
