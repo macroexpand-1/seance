@@ -83,8 +83,8 @@ Everything else (the rest of the keys, evaluating suggested code, the debugger, 
 
 ## Tests
 
-`make test` runs both suites and the byte-compile; nothing spends a token.
-`make lint` runs package-lint and checkdoc.
+`just test` runs both suites and the byte-compile; nothing spends a token.
+`just lint` runs package-lint and checkdoc.
 
 ## Gotcha!
 

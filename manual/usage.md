@@ -128,26 +128,26 @@ SBCL hands back the entire source of anything you defined at the REPL, which is 
 ## Tests and CI
 
 ```sh
-make test
-make lint
+just test
+just lint
 ```
 
 The Lisp suite compiles the contrib into a real SBCL, fails on any warning from `slynk-seance.lisp` (style-warnings included), and checks the snapshot it produces.
 The Emacs suite stubs out `sly-eval`, checks everything up to the point where bytes leave the building, and runs the Claude transport against `test/fake-claude`, a shell script that prints canned stream-json.
 No test spends a token.
 
-`make lint` runs package-lint and checkdoc and fails on anything either reports.
+`just lint` runs package-lint and checkdoc and fails on anything either reports.
 It needs a network connection, because package-lint checks that the dependencies are installable.
 
-Paths to dependencies `make` cannot find are passed as variables:
+Paths to dependencies `just` cannot find are passed as variables, either in the environment or before the recipe name (`just SLY_DIR=/path/to/sly test`):
 
 | Variable | Points At |
 |---|---|
 | `SLY_DIR` | A sly checkout. |
 | `GPTEL_DIR` | A gptel checkout; without it the tests that need gptel skip. |
-| `PACKAGE_LINT_DIR` | A package-lint checkout, for `make lint`. |
+| `PACKAGE_LINT_DIR` | A package-lint checkout, for `just lint`. |
 
-`make test` runs `test/check.lisp`, which runs the Lisp suite, the byte-compile and the Emacs suite, each with a deadline.
+`just test` runs `test/check.lisp`, which runs the Lisp suite, the byte-compile and the Emacs suite, each with a deadline.
 CI and the pre-push hook run the same file; `git config core.hooksPath .githooks` once per clone turns the hook on.
 
 CI runs those checks both with and without gptel, on Emacs 28.2, 29.4 and 30.1.

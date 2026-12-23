@@ -2,12 +2,12 @@
 ;;;;
 ;;;;   sbcl --non-interactive --load test/check.lisp
 ;;;;
-;;;; make test, CI and the pre-push hook (.githooks/pre-push) all run this
+;;;; just test, CI and the pre-push hook (.githooks/pre-push) all run this
 ;;;; file, so the three run the same checks. It stops at the first failing
 ;;;; check and exits 1; it exits 0 when every check passes.
 ;;;;
-;;;; Each check is one leaf target of the Makefile, which knows where sly and
-;;;; gptel live. A check never runs `make test`, since that target runs this
+;;;; Each check is one leaf recipe of the justfile, which knows where sly and
+;;;; gptel live. A check never runs `just test`, since that recipe runs this
 ;;;; file.
 ;;;;
 ;;;; Every check has a deadline. A check still running at its deadline is
@@ -33,15 +33,15 @@
 
 ;;; Checks
 
-(defun make-target-check (name target)
+(defun make-recipe-check (name recipe)
   (make-check :name name
-              :command (list "make" target)
+              :command (list "just" recipe)
               :deadline-seconds 600))
 
 (defparameter *checks*
-  (list (make-target-check "image side tests" "test-lisp")
-        (make-target-check "byte-compile, warnings as errors" "compile")
-        (make-target-check "Emacs side tests" "test-elisp"))
+  (list (make-recipe-check "image side tests" "test-lisp")
+        (make-recipe-check "byte-compile, warnings as errors" "compile")
+        (make-recipe-check "Emacs side tests" "test-elisp"))
   "Every check, in the order they run, fast ones first.")
 
 ;;; Running
