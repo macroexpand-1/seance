@@ -49,7 +49,7 @@ jobs:
       # The sha256 was taken from the release tarball on 2026-12-03.
       SBCL_VERSION: 2.6.11
       SBCL_SHA256: acce0d9dc21925a43668ff127d7cd322cde14ffb359b87144569805185a68dae
-      # The Makefile reads these, so make finds the checkouts below.
+      # The justfile reads these, so just finds the checkouts below.
       SLY_DIR: ${{ github.workspace }}/.sly
       GPTEL_DIR: ${{ matrix.gptel && format('{0}/.gptel', github.workspace) || '' }}
       SEANCE_SLYNK_LOADER: ${{ github.workspace }}/.sly/slynk/slynk-loader.lisp
@@ -90,7 +90,12 @@ jobs:
           path: .gptel
           persist-credentials: false
 
-      # The pre-push hook and make test run the same file, so the list of
+      # check.lisp runs each check as a just recipe.
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: just
+
+      # The pre-push hook and just test run the same file, so the list of
       # checks (image side, byte-compile, Emacs side) lives there.
       - name: Checks
         run: sbcl --non-interactive --load test/check.lisp
@@ -118,5 +123,9 @@ jobs:
           path: .package-lint
           persist-credentials: false
 
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: just
+
       - name: Lint
-        run: make lint PACKAGE_LINT_DIR="$GITHUB_WORKSPACE/.package-lint"
+        run: just PACKAGE_LINT_DIR="$GITHUB_WORKSPACE/.package-lint" lint

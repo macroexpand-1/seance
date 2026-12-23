@@ -11,7 +11,7 @@
 (require 'cl-lib)
 (require 'seance)
 (require 'seance-gptel)
-;; the M-x sweep below covers both transports, so don't lean on the Makefile
+;; the M-x sweep below covers both transports, so don't lean on the justfile
 ;; happening to load seance-claude-test.el first
 (require 'seance-claude)
 
@@ -32,8 +32,8 @@
   (should-error (seance-gptel-use-openai-compatible "local" "localhost:8080" 'a-model)
                 :type 'user-error))
 
-;;; With gptel actually present. Skipped unless the Makefile found it, so run
-;;; these with:  make test GPTEL_DIR=/path/to/gptel
+;;; With gptel actually present. Skipped unless the justfile found it, so run
+;;; these with:  just GPTEL_DIR=/path/to/gptel test
 
 (ert-deftest seance-gptel-targets-the-non-obsolete-system-variable ()
   (skip-unless (featurep 'gptel))

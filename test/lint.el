@@ -1,7 +1,7 @@
 ;;; lint.el --- package-lint and checkdoc over seance, failing on any complaint  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; Run by `make lint'. Neither tool fails a build by itself: checkdoc only
+;; Run by `just lint'. Neither tool fails a build by itself: checkdoc only
 ;; warns, and package-lint is usually run interactively. This counts what both
 ;; say and exits nonzero when either said anything.
 ;;
