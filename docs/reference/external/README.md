@@ -9,6 +9,6 @@ When the source publishes a new version, replace the file and update its row, re
 
 Large sources are expensive to open, so keep their read cost in the index accurate and their `read_when` specific.
 
-| File | Source | Retrieved |
-|---|---|---|
-| | | |
+| File | Source | sha256 | Retrieved |
+|---|---|---|---|
+| | | | |
